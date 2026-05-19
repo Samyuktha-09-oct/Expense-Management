@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Expense Management Dashboard</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: Arial, sans-serif;
+      background-color: #f9f9f9;
+      color: #333;
+      line-height: 1.6;
+      padding: 20px;
+    }
+
+    h1 {
+      text-align: center;
+      margin-bottom: 20px;
+      color: #2c3e50;
+    }
+
+    nav {
+      display: flex;
+      justify-content: center;
+      gap: 15px;
+      margin-bottom: 20px;
+    }
+
+    nav button {
+      padding: 10px 20px;
+      border: none;
+      border-radius: 5px;
+      background-color: #3498db;
+      color: #fff;
+      cursor: pointer;
+      transition: background-color 0.3s;
+    }
+
+    nav button:hover {
+      background-color: #2980b9;
+    }
+
+    #report-section {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 5px;
+      background: #fff;
+      padding: 10px;
+      border-radius: 8px;
+      box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+      margin-bottom: 20px;
+    }
+
+    .chart-container {
+      width: 40%;
+    }
+
+    .details-container {
+      display: flex;
+      flex-direction: row;
+      justify-content:center;
+      gap: 20px;
+      width: 55%;
+    }
+
+    .table-container, .report-container {
+      flex: 1;
+      padding: 10px;
+    }
+
+    .table-container {
+      overflow-x: auto;
+    
+    }
+
+    #expenses-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 20px;
+      
+    }
+
+    #expenses-table th, #expenses-table td {
+      padding: 10px;
+      text-align: left;
+      border: 1px solid #ddd;
+    }
+
+    #expenses-table th {
+      background-color: #f4f4f4;
+    }
+
+    .report-container {
+      white-space: pre-wrap;
+      word-wrap: break-word;
+      padding-left: 20px;
+    }
+
+    form label {
+      font-weight: bold;
+      display: block;
+      margin-top: 10px;
+    }
+
+    form input {
+      width: 100%;
+      padding: 10px;
+      margin-top: 5px;
+      border: 1px solid #ccc;
+      border-radius: 5px;
+    }
+
+    form button {
+      margin-top: 20px;
+      padding: 10px 15px;
+      background-color: #27ae60;
+      color: #fff;
+      border: none;
+      border-radius: 5px;
+      cursor: pointer;
+      transition: background-color 0.3s;
+    }
+
+    form button:hover {
+      background-color: #1e8449;
+    }
+  </style>
+</head>
+<body>
+  <h1>Expense Management Dashboard</h1>
+  <nav>
+    <button id="add-expense-btn">Add Expenses</button>
+    <button id="generate-report-btn">Generate Report</button>
+    <button id="update-profile-btn">Update Profile</button>
+    <button onclick="window.location.href='delete.html'">Display expenses</button>
+    <button id="logout-btn">Logout</button>
+  </nav>
+
+  <div id="report-section" style="display: none;">
+    <div class="chart-container">
+    <h2>Expenses Report</h2>
+    <canvas id="expensesChart"></canvas>
+    </div>
+    <div class="details-container">
+    <div class="table-container">
+    <table id="expenses-table">
+      <thead>
+        <tr>
+          <th>Description</th>
+          <th>Amount</th>
+          <th>Expense Date</th>
+          <th>Category</th>
+        </tr>
+      </thead>
+      <tbody>
+        <!-- Expenses will be dynamically populated here -->
+      </tbody>
+    </table>
+  </div>
+  <div class="report-container"> 
+    <h3>Budget vs Total Expenses</h3>
+     <h5 id="budget-report" class="report-text"></h5> </div>
+</div>
+</div>
+  <div id="profile-section" style="display: none;">
+    <h2>Update Profile</h2>
+    <form id="update-profile-form">
+      <label for="profile-username">Username</label>
+      <input type="text" id="profile-username" required>
+      
+      <label for="profile-email">Email</label>
+      <input type="email" id="profile-email" required>
+      
+      <label for="profile-phone">Phone Number</label>
+      <input type="text" id="profile-phone" required>
+      
+      <label for="profile-budget">Budget</label>
+      <input type="number" id="profile-budget" required>
+      
+      <button type="submit">Update Profile</button>
+    </form>
+  </div>
+
+  <script>
+    
+    document.getElementById('add-expense-btn').addEventListener('click', () => {
+      window.location.href = 'form.html';
+    });
+
+    document.getElementById('logout-btn').addEventListener('click', () => {
+      fetch(`http://localhost:3000/logout`, { method: 'POST' })
+        .then(response => {
+          if (!response.ok) throw new Error('Logout failed');
+          return response.text();
+        })
+        .then(() => {
+          sessionStorage.clear();
+          window.location.href = 'home.html';
+        })
+        .catch(error => {
+          console.error('Error:', error);
+          alert('Logout failed: ' + error.message);
+        });
+    });
+
+    document.getElementById('update-profile-btn').addEventListener('click', () => {
+      document.getElementById('profile-section').style.display = 'block';
+      document.getElementById('report-section').style.display = 'none';
+    });
+
+    document.getElementById('generate-report-btn').addEventListener('click', () => {
+      // Fetch expenses and render chart + table
+      const user_id = sessionStorage.getItem('user_id');
+      fetch(`http://localhost:3000/get-expenses/${user_id}`)
+        .then(response => response.json())
+        .then(data => {
+          const tableBody = document.querySelector('#expenses-table tbody');
+          tableBody.innerHTML = '';
+          const categories = {};
+
+          data.forEach(expense => {
+            const row = tableBody.insertRow();
+            row.innerHTML = `
+              <td>${expense.description}</td>
+              <td>${expense.amount}</td>
+              <td>${expense.expense_date}</td>
+              <td>${expense.category_name}</td>
+            `;
+            categories[expense.category_name] = (categories[expense.category_name] || 0) + expense.amount;
+          });
+
+          const ctx = document.getElementById('expensesChart').getContext('2d');
+          new Chart(ctx, {
+            type: 'pie',
+            data: {
+              labels: Object.keys(categories),
+              datasets: [{
+                data: Object.values(categories),
+                backgroundColor: ['#ff6384', '#36a2eb', '#ffce56', '#4bc0c0', '#9966ff', '#ff9f40']
+              }]
+            },
+            options: { responsive: true }
+          });
+
+           
+           fetch(`http://localhost:3000/generate_expense_report/${user_id}`)
+            .then(response => response.text())
+             .then(report => { document.getElementById('budget-report').textContent = report; 
+              document.getElementById('report-section').style.display='flex';
+             }) 
+             .catch(error => { console.error('Error:', error);
+              alert('Error fetching budget report.'); });
+          document.getElementById('report-section').style.display = 'block';
+        })
+        .catch(error => {
+          console.error('Error:', error);
+          alert('Error fetching expenses report.');
+        });
+    });
+
+    document.getElementById('update-profile-form').addEventListener('submit', event => {
+      event.preventDefault();
+      const user_id = sessionStorage.getItem('user_id');
+      const profileData = {
+        user_name: document.getElementById('profile-username').value,
+        user_emailID: document.getElementById('profile-email').value,
+        user_phoneNo: document.getElementById('profile-phone').value,
+        budget: document.getElementById('profile-budget').value
+      };
+
+      fetch(`http://localhost:3000/update-profile/${user_id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(profileData)
+      })
+        .then(response => response.json())
+        .then(() => {
+          alert('Profile updated successfully!');
+          document.getElementById('profile-section').style.display = 'none';
+        })
+        .catch(error => {
+          console.error('Error:', error);
+         // alert('Error updating profile: ' + error.message);
+        });
+    });
+
+  
+  </script>
+</body>
+</html>
